@@ -37,14 +37,20 @@ public class Payment extends BaseEntity {
     @Column(name = "paid_at", nullable = false)
     private LocalDate paidAt;
 
+    // 같은 폼에서 온 등록 요청을 한 번만 처리하기 위한 키 (멱등성 키, 없으면 null)
+    // 유니크 제약이 동시에 들어온 중복 요청의 마지막 방어선이 된다
+    @Column(name = "request_key", unique = true, length = 36)
+    private String requestKey;
+
     @Builder
-    private Payment(PayRoom payRoom, User payer, String title, int amount, LocalDate paidAt) {
+    private Payment(PayRoom payRoom, User payer, String title, int amount, LocalDate paidAt, String requestKey) {
         validateAmount(amount);
         this.payRoom = payRoom;
         this.payer = payer;
         this.title = title;
         this.amount = amount;
         this.paidAt = paidAt != null ? paidAt : LocalDate.now();
+        this.requestKey = requestKey;
     }
 
     public void update(String title, int amount, LocalDate paidAt) {

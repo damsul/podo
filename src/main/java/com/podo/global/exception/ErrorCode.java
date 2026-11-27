@@ -32,6 +32,7 @@ public enum ErrorCode {
     NOT_PAYMENT_MODIFIER(HttpStatus.FORBIDDEN, "P002", "결제를 수정/삭제할 권한이 없습니다"),
     PARTICIPANT_NOT_FOUND(HttpStatus.NOT_FOUND, "P003", "결제 참여자를 찾을 수 없습니다"),
     NOT_PAYER_SELF(HttpStatus.FORBIDDEN, "P004", "본인만 결제자로 지정할 수 있습니다"),
+    DUPLICATE_PAYMENT_REQUEST(HttpStatus.CONFLICT, "P005", "이미 처리된 결제 등록 요청입니다"),
 
     // Account
     ACCOUNT_NOT_FOUND(HttpStatus.NOT_FOUND, "A001", "계좌를 찾을 수 없습니다"),

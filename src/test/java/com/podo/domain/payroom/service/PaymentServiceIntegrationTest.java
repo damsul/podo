@@ -256,6 +256,63 @@ class PaymentServiceIntegrationTest {
 
     // === 테스트 헬퍼 === //
 
+    @Nested
+    @DisplayName("중복 등록 방지 (멱등성 키)")
+    class Idempotency {
+
+        @Test
+        @DisplayName("같은 키로 두 번 등록해도 결제는 한 번만 저장되고, 같은 결제를 돌려준다")
+        void create_sameKeyTwice_savesOnce() {
+            PaymentCreateRequest request = request(payRoom, owner, owner, member1);
+            request.setRequestKey("key-1");
+
+            PaymentResponse first = paymentService.create(payRoom.getId(), owner.getId(), request);
+            PaymentResponse second = paymentService.create(payRoom.getId(), owner.getId(), request);
+            em.flush();
+            em.clear();
+
+            assertThat(second.getId()).isEqualTo(first.getId());
+            assertThat(paymentRepository.findByPayRoom(payRoom)).hasSize(1);
+            assertThat(second.getParticipants()).hasSize(2);
+        }
+
+        @Test
+        @DisplayName("키가 없으면 예전처럼 요청마다 저장된다")
+        void create_withoutKey_savesEachTime() {
+            PaymentCreateRequest request = request(payRoom, owner, owner, member1);
+
+            paymentService.create(payRoom.getId(), owner.getId(), request);
+            paymentService.create(payRoom.getId(), owner.getId(), request);
+            em.flush();
+            em.clear();
+
+            assertThat(paymentRepository.findByPayRoom(payRoom)).hasSize(2);
+        }
+
+        @Test
+        @DisplayName("다른 방에서 쓴 키를 넣으면 그 결제를 돌려주지 않고 거부한다")
+        void create_keyFromOtherRoom_rejected() {
+            PaymentCreateRequest otherRoomRequest = request(otherRoom, owner, owner, member1);
+            otherRoomRequest.setRequestKey("key-2");
+            paymentService.create(otherRoom.getId(), owner.getId(), otherRoomRequest);
+
+            PaymentCreateRequest request = request(payRoom, owner, owner, member1);
+            request.setRequestKey("key-2");
+
+            assertThatThrownBy(() -> paymentService.create(payRoom.getId(), owner.getId(), request))
+                    .isInstanceOf(DuplicatePaymentRequestException.class);
+            assertThat(paymentRepository.findByPayRoom(payRoom)).isEmpty();
+        }
+
+        private PaymentCreateRequest request(PayRoom room, User payer, User... participants) {
+            return PaymentCreateRequest.builder()
+                    .title("장보기").amount(30000).paidAt(LocalDate.of(2026, 5, 1))
+                    .payerId(payer.getId())
+                    .participantIds(java.util.Arrays.stream(participants).map(User::getId).toList())
+                    .build();
+        }
+    }
+
     private void addMembers(PayRoom room, User... users) {
         for (User u : users) {
             roomMemberRepository.save(RoomMember.builder().payRoom(room).user(u).build());

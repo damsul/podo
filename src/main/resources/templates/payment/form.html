@@ -19,7 +19,10 @@
     <p class="room-name" th:text="${room.title}">Podo MT</p>
 
     <form th:action="@{/rooms/{id}/payments/new(id=${room.id})}"
-          th:object="${paymentCreateRequest}" method="post">
+          th:object="${paymentCreateRequest}" method="post"
+          onsubmit="this.querySelector('.submit-button').disabled = true;">
+      <!-- 멱등성 키: 같은 화면에서 여러 번 제출해도 결제는 한 번만 저장된다 -->
+      <input type="hidden" th:field="*{requestKey}">
 
       <!-- 결제 제목 -->
       <div class="form-group">

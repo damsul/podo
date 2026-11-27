@@ -32,6 +32,10 @@ public class PaymentCreateRequest {
     @NotEmpty(message = "참여자가 최소 1명 이상이어야 합니다")
     private List<Long> participantIds;
 
+    // 멱등성 키: 결제 추가 화면을 열 때 서버가 발급한다 (선택 값, 없으면 중복 검사를 하지 않음)
+    @Size(max = 36)
+    private String requestKey;
+
     @Builder
     public PaymentCreateRequest(String title, Integer amount, LocalDate paidAt,
                                 Long payerId, List<Long> participantIds) {

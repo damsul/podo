@@ -15,12 +15,14 @@ import com.podo.domain.user.entity.User;
 import com.podo.domain.user.exception.UserNotFoundException;
 import com.podo.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -46,17 +48,41 @@ public class PaymentService {
         validateRoomMember(payRoom, payer); // 결제자 방 멤버 검증
         validatePayerSelection(payRoom, currentUser, payer);
 
-        Payment payment = paymentRepository.save(Payment.builder()
-                .payRoom(payRoom)
-                .payer(payer)
-                .title(request.getTitle())
-                .amount(request.getAmount())
-                .paidAt(request.getPaidAt())
-                .build());
+        // 같은 키로 이미 저장된 결제가 있으면 새로 만들지 않고 그 결제를 돌려준다 (더블 클릭·재전송)
+        String requestKey = request.getRequestKey();
+        if (requestKey != null) {
+            Optional<Payment> existing = paymentRepository.findByRequestKey(requestKey);
+            if (existing.isPresent()) {
+                return toExistingResponse(existing.get(), roomId);
+            }
+        }
+
+        Payment payment;
+        try {
+            payment = paymentRepository.save(Payment.builder()
+                    .payRoom(payRoom)
+                    .payer(payer)
+                    .title(request.getTitle())
+                    .amount(request.getAmount())
+                    .paidAt(request.getPaidAt())
+                    .requestKey(requestKey)
+                    .build());
+        } catch (DataIntegrityViolationException e) {
+            // 거의 동시에 들어온 두 요청이 모두 위의 확인을 통과한 경우: 유니크 제약이 두 번째를 막는다
+            throw new DuplicatePaymentRequestException();
+        }
 
         List<PaymentParticipant> participants = createParticipants(payment, payRoom, request.getParticipantIds());
 
         return PaymentResponse.from(payment, participants);
+    }
+
+    // 다른 방의 결제 키를 넣어 그 결제 내용을 받아 가지 못하도록, 같은 방의 결제일 때만 돌려준다
+    private PaymentResponse toExistingResponse(Payment existing, Long roomId) {
+        if (!existing.getPayRoom().getId().equals(roomId)) {
+            throw new DuplicatePaymentRequestException();
+        }
+        return PaymentResponse.from(existing, participantRepository.findByPayment(existing));
     }
 
     // 쿼리: 방 1 + 멤버 확인 1 + 결제(결제자 포함) 1 + 참여자(사용자 포함) 1 → 결제 수와 무관

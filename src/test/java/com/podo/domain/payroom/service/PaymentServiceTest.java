@@ -23,6 +23,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.lang.reflect.Field;
 import java.time.LocalDate;
@@ -106,6 +107,27 @@ class PaymentServiceTest {
             assertThat(response.getAmount()).isEqualTo(80000);
             assertThat(response.getParticipants()).hasSize(2);
             verify(participantRepository, times(2)).save(any(PaymentParticipant.class));
+        }
+
+        @Test
+        @DisplayName("동시에 들어온 같은 요청이 유니크 제약에 걸리면 중복 요청 예외로 바꾼다")
+        void create_uniqueKeyViolation_throwsDuplicateRequest() {
+            PaymentCreateRequest request = PaymentCreateRequest.builder()
+                    .title("장보기").amount(80000).paidAt(LocalDate.of(2026, 5, 1))
+                    .payerId(1L).participantIds(List.of(1L, 2L))
+                    .build();
+            request.setRequestKey("key-1");
+
+            given(payRoomRepository.findById(10L)).willReturn(Optional.of(payRoom));
+            given(userRepository.findById(1L)).willReturn(Optional.of(owner));
+            given(roomMemberRepository.existsByPayRoomAndUser(payRoom, owner)).willReturn(true);
+            given(paymentRepository.findByRequestKey("key-1")).willReturn(Optional.empty());
+            given(paymentRepository.save(any(Payment.class)))
+                    .willThrow(new DataIntegrityViolationException("uk_payments_request_key"));
+
+            assertThatThrownBy(() -> paymentService.create(10L, 1L, request))
+                    .isInstanceOf(DuplicatePaymentRequestException.class);
+            verify(participantRepository, never()).save(any(PaymentParticipant.class));
         }
 
         @Test

@@ -5,6 +5,7 @@ import com.podo.domain.payroom.dto.request.PaymentUpdateRequest;
 import com.podo.domain.payroom.dto.response.MemberInfo;
 import com.podo.domain.payroom.dto.response.PayRoomResponse;
 import com.podo.domain.payroom.dto.response.PaymentResponse;
+import com.podo.domain.payroom.exception.DuplicatePaymentRequestException;
 import com.podo.domain.payroom.service.PayRoomService;
 import com.podo.domain.payroom.service.PaymentService;
 import com.podo.global.security.PrincipalUser;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 @Controller
 @RequestMapping("/rooms/{roomId}/payments")
@@ -36,6 +38,7 @@ public class PaymentController {
         PaymentCreateRequest request = new PaymentCreateRequest();
         request.setPaidAt(LocalDate.now());
         request.setPayerId(principal.getUserId());
+        request.setRequestKey(UUID.randomUUID().toString());   // 이 화면에서 보내는 등록 요청의 멱등성 키
         model.addAttribute("paymentCreateRequest", request);
 
         return "payment/form";
@@ -52,7 +55,11 @@ public class PaymentController {
             return "payment/form";
         }
 
-        paymentService.create(roomId, principal.getUserId(), request);
+        try {
+            paymentService.create(roomId, principal.getUserId(), request);
+        } catch (DuplicatePaymentRequestException e) {
+            // 같은 요청이 동시에 두 번 들어온 경우: 첫 번째가 이미 저장했으니 사용자에게는 성공과 같다
+        }
 
         return "redirect:/rooms/" + roomId;
     }
