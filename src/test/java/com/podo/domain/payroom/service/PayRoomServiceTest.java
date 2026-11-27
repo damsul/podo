@@ -172,19 +172,16 @@ class PayRoomServiceTest {
         }
 
         @Test
-        @DisplayName("내 방 목록을 조회한다 (최신순)")
+        @DisplayName("내 방 목록을 조회한다 (최신순 정렬은 쿼리가 맡고, 받은 순서를 그대로 유지)")
         void findByRooms_success() {
             PayRoom room1 = createPayRoomWithId(10L, PayRoom.builder().owner(owner).title("방1").build());
             PayRoom room2 = createPayRoomWithId(11L, PayRoom.builder().owner(owner).title("방2").build());
 
-            setCreatedAt(room1, LocalDateTime.of(2026, 5, 1, 10,0));
-            setCreatedAt(room2, LocalDateTime.of(2026, 5, 2, 10,0));
-
             RoomMember member1 = RoomMember.builder().payRoom(room1).user(owner).build();
             RoomMember member2 = RoomMember.builder().payRoom(room2).user(owner).build();
 
-            given(userRepository.findById(1L)).willReturn(Optional.of(owner));
-            given(roomMemberRepository.findByUser(owner)).willReturn(List.of(member1, member2));
+            // findAllByUserIdWithRoom은 ORDER BY pr.createdAt DESC로 이미 최신순으로 돌려준다
+            given(roomMemberRepository.findAllByUserIdWithRoom(1L)).willReturn(List.of(member2, member1));
 
             List<PayRoomResponse> responses = payRoomService.findMyRooms(1L);
 

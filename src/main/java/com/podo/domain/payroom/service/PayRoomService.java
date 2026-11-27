@@ -24,7 +24,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -68,11 +67,10 @@ public class PayRoomService {
                 .toList();
     }
 
+    // 방과 방장을 fetch join으로 한 번에 조회 (방 개수와 상관없이 쿼리 1개, 정렬도 DB에서)
     public List<PayRoomResponse> findMyRooms(Long userId) {
-        User user = findUserById(userId);
-        return roomMemberRepository.findByUser(user).stream()
+        return roomMemberRepository.findAllByUserIdWithRoom(userId).stream()
                 .map(RoomMember::getPayRoom)
-                .sorted(Comparator.comparing(PayRoom::getCreatedAt).reversed())
                 .map(PayRoomResponse::from)
                 .toList();
     }
@@ -163,7 +161,7 @@ public class PayRoomService {
 
     public AdminPayRoomDetailResponse getDetailForAdmin(Long roomId) {
         PayRoom payRoom = findPayRoomById(roomId);
-        List<RoomMember> members = roomMemberRepository.findByPayRoom(payRoom);
+        List<RoomMember> members = roomMemberRepository.findAllByPayRoomWithUser(payRoom);   // 멤버 이름까지 한 번에
         List<Payment> payments = paymentRepository.findByPayRoom(payRoom);
         List<Account> accounts = accountRepository.findByPayRoom(payRoom);
         return AdminPayRoomDetailResponse.of(payRoom, members, payments, accounts);
