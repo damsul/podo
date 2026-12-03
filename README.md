@@ -47,6 +47,7 @@
 | DB | MySQL 8.0 (운영), H2 (개발·테스트) |
 | 스토리지 | AWS S3 (AWS SDK v2) |
 | 인프라 | AWS EC2 (Ubuntu 24.04), Nginx, Let's Encrypt, systemd, cron |
+| 컨테이너 | Docker, Docker Compose (로컬 실행 환경) |
 | 테스트 | JUnit 5, Mockito, AssertJ, H2 |
 | 도구 | Gradle, IntelliJ, Git |
 
@@ -286,6 +287,8 @@ src/main/java/com/podo
 
 ## 로컬 실행 방법
 
+### 방법 1. Gradle로 실행 (H2)
+
 **요구 사항**: Java 21
 
 ```bash
@@ -304,6 +307,25 @@ cd podo
 | `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET` | 네이버 로그인 |
 | `DB_PASSWORD` | 운영 DB 비밀번호 (`prod` 프로필) |
 | AWS 자격 증명 | 프로필 사진 업로드 (로컬은 `dev/` 경로에 저장) |
+
+### 방법 2. Docker로 실행 (앱 + MySQL)
+
+**요구 사항**: Docker Desktop
+
+1. `.env.example`을 복사해 `.env`를 만들고 값을 채웁니다. 방법 1의 환경변수에 MySQL 계정(`DB_USERNAME`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`)이 추가됩니다. (`.env`는 Git에 올라가지 않습니다)
+2. 실행합니다.
+   ```bash
+   docker compose up -d --build
+   ```
+3. http://localhost:8080 에 접속합니다.
+
+- 앱 이미지는 멀티 스테이지 빌드로 JDK에서 빌드하고, 실행 이미지에는 JRE와 jar만 담았습니다.
+- MySQL이 healthcheck를 통과한 뒤 앱이 시작되도록 `depends_on`을 설정했습니다.
+- DB 데이터는 볼륨(`podo-db`)에 저장되어 컨테이너를 내려도 유지됩니다.
+- 한글이 깨지지 않도록 MySQL 서버는 utf8mb4, 컨테이너 언어는 `C.UTF-8`로 지정했습니다.
+- 운영 서버(EC2)는 systemd로 jar를 직접 실행하며, Docker는 로컬 실행 환경에만 사용합니다.
+
+### 공통
 
 테스트는 환경변수 없이 `./gradlew test`로 실행할 수 있습니다. API 문서는 실행 후 `http://localhost:8080/swagger-ui.html`에서 확인할 수 있습니다.
 
