@@ -1,0 +1,35 @@
+services:
+  db:
+    image: mysql:8.0
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_DATABASE: pododb
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      TZ: Asia/Seoul
+      LANG: C.UTF-8                 # 컨테이너 안 mysql 클라이언트가 UTF-8로 접속
+    ports:
+      - "3307:3306"                 # 내 PC에 MySQL이 있으면 겹치니 3307fh
+    volumes:
+      - podo-db:/var/lib/mysql      # 컨테이너를 지워도 데이터 유지
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy  # MySQL이 준비된 뒤에 앱 시작
+    env_file: .env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/pododb?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8&serverTimezone=Asia/Seoul
+      PODO_S3_PREFIX: dev/profiles/ #로컬 사진은 운영 폴더와 분리
+    ports:
+      - "8080:8080"
+
+volumes:
+  podo-db:
